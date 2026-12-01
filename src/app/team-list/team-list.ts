@@ -1,25 +1,7 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { Component, OnInit, PLATFORM_ID, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { TitlesPipe } from '../titles-pipe';
-
-export class Honour {
-  competition!: string;
-  titles!: number;
-  lastWon!: number;
-}
-
-export class Team {
-  _id!: string;
-  name!: string;
-  country!: string;
-  city!: string;
-  stadium!: string;
-  founded!: number;
-  rating!: number;
-  titles!: number;
-  description!: string;
-  honours!: Honour[];
-}
+import { TeamsData, Team } from '../teams-data';
 
 @Component({
   imports: [TitlesPipe],
@@ -28,16 +10,24 @@ export class Team {
   templateUrl: './team-list.html',
 })
 export class TeamList implements OnInit {
-  private http = inject(HttpClient);
+  private teamsData = inject(TeamsData);
+  private platformId = inject(PLATFORM_ID);
 
   stars = [1, 2, 3, 4, 5];
   teams = signal<Team[]>([]);
 
-  ngOnInit() {
-    this.http.get<Team[]>('http://localhost:3000/api/teams')
-      .subscribe({
-        next: (data) => this.teams.set(data),
-        error: (err) => console.log('API error:', err.message)
-      });
+  private async getTeams(): Promise<void> {
+    try {
+      this.teams.set(await this.teamsData.getTeams());
+    } catch (error) {
+      console.error('Error fetching teams:', error);
+    }
+  }
+
+  ngOnInit(): void {
+    // Only call the API in the browser, not while Angular prerenders at build time
+    if (isPlatformBrowser(this.platformId)) {
+      this.getTeams();
+    }
   }
 }
